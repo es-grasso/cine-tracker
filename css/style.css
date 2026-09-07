@@ -376,9 +376,9 @@ select {
     --timeline-month-row: 3.2rem;
     position: relative;
     display: grid;
-    grid-template-columns: repeat(8, minmax(220px, 1fr));
+    grid-template-columns: repeat(11, minmax(220px, 1fr));
     gap: 1.5rem;
-    min-width: max(100%, 1960px);
+    min-width: max(100%, 2720px);
     padding: 0.25rem 0 0.5rem;
     align-items: start;
 }
@@ -443,7 +443,7 @@ select {
     transition: transform var(--transition-fast);
 }
 
-.timeline-item.is-missed .timeline-dot {
+.timeline-item.is-last .timeline-dot {
     background: var(--color-accent-pink);
 }
 

@@ -89,11 +89,37 @@ const movies = [
         rating: "No score yet",
         posterUrl: "./assets/posters/no-good-men-poster.png",
         posterAccent: "#23a094"
+    },
+    {
+        title: "The Odyssey",
+        monthLabel: "August 2026",
+        date: "2026-08-01",
+        note: "August opens with an epic voyage that demands the biggest screen available.",
+        director: "Christopher Nolan",
+        country: "United States",
+        countryIcon: "🇺🇸",
+        watchedAt: "Cinelandia",
+        rating: "96%",
+        posterUrl: "./assets/posters/the-odyssey-poster.jpg",
+        posterAccent: "#1a5276"
+    },
+    {
+        title: "Obsession",
+        monthLabel: "August 2026",
+        date: "2026-08-02",
+        note: "A double-feature month capped by a horror sleeper hit that took everyone by surprise.",
+        director: "Curry Barker",
+        country: "United States",
+        countryIcon: "🇺🇸",
+        watchedAt: "Cine Mare",
+        rating: "96%",
+        posterUrl: "./assets/posters/obsession-poster.jpg",
+        posterAccent: "#8b0000"
     }
 ];
 
 const startDate = new Date("2025-12-01T12:00:00");
-const currentDate = new Date("2026-07-27T12:00:00");
+const currentDate = new Date("2026-08-07T12:00:00");
 const THEME_STORAGE_KEY = "cineTrackerTheme";
 
 const state = {
@@ -187,26 +213,59 @@ function buildStatus(difference) {
 }
 
 function buildTimelineMonths(monthsElapsed) {
-    return Array.from({ length: monthsElapsed }, (_, index) => {
-        const monthDate = new Date(startDate);
-        monthDate.setMonth(startDate.getMonth() + index);
+    const slots = [];
+    const monthsWithMovies = new Set(movies.map(m => m.monthLabel));
 
-        return {
-            id: `timeline-${index}`,
-            monthLabel: formatMonth(monthDate, "long"),
-            monthName: monthDate.toLocaleString("en-US", { month: "long" }),
-            yearLabel: monthDate.toLocaleString("en-US", { year: "numeric" }),
-            showYearMarker: index === 0 || monthDate.getMonth() === 0,
-            movie: movies[index] || null
-        };
+    for (let i = 0; i < monthsElapsed; i++) {
+        const monthDate = new Date(startDate);
+        monthDate.setMonth(startDate.getMonth() + i);
+        const label = formatMonth(monthDate, "long");
+        const monthMovies = movies.filter(m => m.monthLabel === label);
+
+        if (monthMovies.length > 0) {
+            monthMovies.forEach((movie, movieIndex) => {
+                slots.push({
+                    id: `timeline-${slots.length}`,
+                    monthLabel: label,
+                    monthName: movieIndex > 0 ? "" : monthDate.toLocaleString("en-US", { month: "long" }),
+                    yearLabel: monthDate.toLocaleString("en-US", { year: "numeric" }),
+                    showYearMarker: slots.length === 0 || monthDate.getMonth() === 0,
+                    movies: [movie]
+                });
+            });
+        } else {
+            slots.push({
+                id: `timeline-${slots.length}`,
+                monthLabel: label,
+                monthName: monthDate.toLocaleString("en-US", { month: "long" }),
+                yearLabel: monthDate.toLocaleString("en-US", { year: "numeric" }),
+                showYearMarker: slots.length === 0 || monthDate.getMonth() === 0,
+                movies: []
+            });
+        }
+    }
+
+    const lastMonthDate = new Date(startDate);
+    lastMonthDate.setMonth(startDate.getMonth() + monthsElapsed);
+    const lastLabel = formatMonth(lastMonthDate, "long");
+    slots.push({
+        id: `timeline-${slots.length}`,
+        monthLabel: lastLabel,
+        monthName: lastMonthDate.toLocaleString("en-US", { month: "long" }),
+        yearLabel: lastMonthDate.toLocaleString("en-US", { year: "numeric" }),
+        showYearMarker: lastMonthDate.getMonth() === 0,
+        movies: [],
+        isLast: true
     });
+
+    return slots;
 }
 
 function renderSummary(metrics) {
     dom.goalSummary.innerHTML = `
         <p class="summary-kicker">Goal check</p>
         <strong class="summary-value">${metrics.watchedCount} / ${metrics.monthsElapsed}</strong>
-        <p class="summary-copy">7 Movies in 8 Months</p>
+        <p class="summary-copy">${metrics.watchedCount} Movies in ${metrics.monthsElapsed} Months</p>
     `;
 }
 
@@ -250,16 +309,18 @@ function focusLatestTimelineState() {
 }
 
 function createTimelineItem(entry, index) {
+    const hasMovies = entry.movies.length > 0;
     const item = document.createElement("article");
-    item.className = `timeline-item${entry.movie ? "" : " is-missed"}`;
+    item.className = `timeline-item${hasMovies ? "" : " is-missed"}${entry.isLast ? " is-last" : ""}`;
     item.setAttribute("role", "listitem");
     item.dataset.index = String(index);
-    const accentClass = entry.movie ? ` accent-${(index % 3) + 1}` : "";
+    const accentClass = hasMovies ? ` accent-${(index % 3) + 1}` : "";
+    const titleText = hasMovies ? entry.movies.map(m => m.title).join(" / ") : "No movie logged";
 
     const button = document.createElement("button");
     button.className = "timeline-button";
     button.type = "button";
-    button.setAttribute("aria-label", `${entry.monthLabel}: ${entry.movie ? entry.movie.title : "No movie logged"}`);
+    button.setAttribute("aria-label", `${entry.monthLabel}: ${titleText}`);
     button.innerHTML = `
         <p class="timeline-year-marker${entry.showYearMarker ? "" : " is-hidden"}">${entry.yearLabel}</p>
         <span class="timeline-anchor" aria-hidden="true">
@@ -267,7 +328,7 @@ function createTimelineItem(entry, index) {
         </span>
         <p class="timeline-month">${entry.monthName}</p>
         <div class="timeline-card${accentClass}">
-            <h4 class="timeline-title">${entry.movie ? entry.movie.title : "No movie logged"}</h4>
+            <h4 class="timeline-title">${titleText}</h4>
         </div>
     `;
 
@@ -278,7 +339,7 @@ function createTimelineItem(entry, index) {
 }
 function attachTimelineItemEvents(button, item, index) {
     const handlePreviewInteraction = () => {
-        if (!state.timelineMonths[index]?.movie) {
+        if (state.timelineMonths[index]?.movies.length === 0) {
             hidePreviewCard();
             clearActiveTimelineItems();
             return;
@@ -332,9 +393,12 @@ function setActiveTimelineItem(index) {
 }
 
 function updatePreviewContent(entry) {
-    const movie = entry.movie;
+    const movie = entry.movies[0] || null;
+    const hasMultiple = entry.movies.length > 1;
 
-    dom.previewTitle.textContent = movie ? movie.title : "No movie logged";
+    dom.previewTitle.textContent = hasMultiple
+        ? entry.movies.map(m => m.title).join(" / ")
+        : (movie ? movie.title : "No movie logged");
     dom.previewMonth.textContent = entry.monthLabel;
     dom.previewDirector.textContent = movie?.director || "-";
     dom.previewCountry.textContent = movie ? `${movie.countryIcon} ${movie.country}` : "-";
